@@ -1,0 +1,2292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="White Noise" />
+  <meta name="theme-color" content="#050507" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>White Noise Machine</title>
+  <style>
+    :root {
+      --bg: #050507;
+      --surface: #0e1015;
+      --surface-2: #161922;
+      --surface-3: #1e222e;
+      --border: rgba(255, 255, 255, 0.07);
+      --text: #eae6df;
+      --text-muted: #8a857e;
+      --text-dim: #55524d;
+      --accent: #f4a853;
+      --accent-soft: rgba(244, 168, 83, 0.16);
+      --accent-glow: rgba(244, 168, 83, 0.38);
+      --danger: #e06558;
+      --lamp-r: 255;
+      --lamp-g: 176;
+      --lamp-b: 92;
+      --lamp-alpha: 0;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --radius: 22px;
+    }
+
+    /* Ultra-Low Light / 3 AM Nursery Red-Shift Mode */
+    body.ultra-dim {
+      --bg: #000000;
+      --surface: #080404;
+      --surface-2: #110706;
+      --surface-3: #1a0b09;
+      --border: rgba(180, 60, 35, 0.18);
+      --text: #a85038;
+      --text-muted: #693022;
+      --text-dim: #3d1b13;
+      --accent: #b84428;
+      --accent-soft: rgba(184, 68, 40, 0.16);
+      --accent-glow: rgba(184, 68, 40, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior: none;
+      transition: background-color 0.35s ease, color 0.35s ease;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      padding: calc(12px + var(--safe-top)) 14px calc(28px + var(--safe-bottom));
+    }
+
+    .app {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: relative;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+
+    .status-dot.playing {
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--text-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 999px;
+      height: 32px;
+      padding: 0 11px;
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .pill-btn:active {
+      transform: scale(0.95);
+    }
+
+    .pill-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Main Device Card (WN03-inspired) */
+    .machine-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 18px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s ease;
+    }
+
+    /* Ambient lamp aura behind top dome */
+    .lamp-aura {
+      position: absolute;
+      top: -60px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 280px;
+      height: 180px;
+      border-radius: 50%;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(var(--lamp-r), var(--lamp-g), var(--lamp-b), var(--lamp-alpha)) 0%, transparent 72%);
+      transition: background 0.25s ease;
+    }
+
+    /* Touch Night Light Dome */
+    .lamp-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .lamp-dome {
+      width: 100%;
+      height: 78px;
+      border-radius: 22px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.15s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .lamp-dome:active {
+      transform: scale(0.985);
+    }
+
+    .lamp-dome-glow {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at 50% 35%, rgba(var(--lamp-r), var(--lamp-g), var(--lamp-b), 1) 0%, rgba(var(--lamp-r), var(--lamp-g), var(--lamp-b), 0.35) 65%, transparent 100%);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+
+    .lamp-dome-label {
+      position: relative;
+      z-index: 2;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .lamp-dome-sub {
+      position: relative;
+      z-index: 2;
+      font-size: 11px;
+      color: var(--text-muted);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+    }
+
+    .lamp-dome.lit .lamp-dome-label,
+    .lamp-dome.lit .lamp-dome-sub {
+      color: #1f1408;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.25);
+    }
+
+    .lamp-controls-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .lamp-steps {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .lamp-step {
+      flex: 1;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .lamp-step-bar {
+      width: 100%;
+      height: 5px;
+      border-radius: 99px;
+      background: var(--surface-3);
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+
+    .lamp-step.filled .lamp-step-bar {
+      background: rgb(var(--lamp-r), var(--lamp-g), var(--lamp-b));
+    }
+
+    .lamp-mini-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 10px;
+      height: 28px;
+      padding: 0 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .lamp-mini-btn:active {
+      transform: scale(0.95);
+    }
+
+    .tone-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgb(var(--lamp-r), var(--lamp-g), var(--lamp-b));
+    }
+
+    /* Now Playing Display */
+    .now-playing {
+      text-align: center;
+      padding: 4px 0 2px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .np-category {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .np-title {
+      font-size: 23px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .np-meta {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 18px;
+    }
+
+    .timer-readout {
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Primary Transport Controls */
+    .transport {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 4px 0;
+      position: relative;
+      z-index: 1;
+    }
+
+    .ctrl-btn {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.92);
+      background: var(--surface-3);
+    }
+
+    .play-btn {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.14s ease, background 0.25s ease, box-shadow 0.3s ease, border-color 0.25s ease;
+    }
+
+    .play-btn.playing {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #140d05;
+      box-shadow: 0 0 28px var(--accent-glow);
+    }
+
+    .play-btn:active {
+      transform: scale(0.93);
+    }
+
+    /* Volume Bar (Tactile WN03 Style) */
+    .volume-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .vol-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .vol-btn:active {
+      transform: scale(0.92);
+    }
+
+    .vol-slider-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .vol-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .vol-val {
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    input[type="range"].vol-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 22px;
+      background: transparent;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    input[type="range"].vol-range::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 99px;
+      background: var(--surface-3);
+    }
+
+    input[type="range"].vol-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-top: -7px;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Bottom Hardware Row: Power All + Timer / Child Lock */
+    .hw-row {
+      display: grid;
+      grid-template-columns: 1fr 1.55fr;
+      gap: 10px;
+    }
+
+    .hw-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 11px 12px;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .hw-btn:active {
+      transform: scale(0.97);
+    }
+
+    .hw-btn-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .hw-btn-sub {
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .timer-leds {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .led-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-dim);
+      transition: color 0.2s ease;
+    }
+
+    .led-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .led-item.on {
+      color: var(--accent);
+    }
+
+    .led-item.on .led-dot {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent-glow);
+    }
+
+    /* Child Lock Hold Progress Bar */
+    .lock-progress {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.05s linear;
+    }
+
+    /* Child Lock Flash Animation */
+    @keyframes lockFlash {
+      0%, 100% { border-color: var(--border); }
+      25%, 75% { border-color: var(--accent); box-shadow: 0 0 14px var(--accent-glow); }
+    }
+
+    .flash-locked {
+      animation: lockFlash 0.55s ease;
+    }
+
+    .child-lock-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      border-radius: 14px;
+      padding: 9px 13px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    body.child-locked .child-lock-banner {
+      display: flex;
+    }
+
+    body.child-locked .lockable {
+      opacity: 0.48;
+    }
+
+    /* 20-Sound Library Section */
+    .library-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .cat-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+
+    .cat-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cat-tab {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .cat-tab.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .sound-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .sound-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 11px 11px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
+      transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .sound-item:active {
+      transform: scale(0.97);
+    }
+
+    .sound-item.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .sound-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      background: var(--surface-3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .sound-item.active .sound-icon {
+      background: rgba(244, 168, 83, 0.22);
+    }
+
+    .sound-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .sound-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sound-num {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    /* Full-Screen Night Light Overlay */
+    .fullscreen-lamp {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(28px + var(--safe-top)) 24px calc(36px + var(--safe-bottom));
+      background: #000;
+      transition: background-color 0.2s ease;
+    }
+
+    .fullscreen-lamp.open {
+      display: flex;
+    }
+
+    .fs-lamp-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, background 0.2s ease;
+    }
+
+    .fs-lamp-ui {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 360px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .fs-hint {
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(20, 12, 5, 0.72);
+      background: rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 8px 14px;
+      border-radius: 999px;
+    }
+
+    .fs-btn-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .fs-btn {
+      background: rgba(15, 10, 5, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      cursor: pointer;
+    }
+
+    /* Info / iPhone Tips Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 14px 14px calc(18px + var(--safe-bottom));
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .tip-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+
+    .tip-list strong {
+      color: var(--text);
+    }
+
+    .modal-close {
+      background: var(--accent);
+      color: #160e05;
+      border: none;
+      border-radius: 14px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: calc(16px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      background: var(--surface-3);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 200;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      white-space: nowrap;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    svg {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <!-- Native HTML5 audio element: guarantees iOS Safari & Chrome Lock-Screen playback -->
+  <audio id="audioEngine" loop playsinline preload="auto"></audio>
+
+  <div class="app">
+    <!-- Top Header -->
+    <div class="topbar">
+      <div class="brand">
+        <span class="status-dot" id="statusDot"></span>
+        <span class="brand-title">WN03 Sound Machine</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="pill-btn" id="ultraDimBtn" type="button" aria-label="Toggle Ultra-Low Light Mode">
+          <span>☾</span><span id="ultraDimLabel">Low Light</span>
+        </button>
+        <button class="pill-btn" id="infoBtn" type="button" aria-label="iPhone Lock Screen Tips">
+          <span>iPhone Tips</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Child Lock Active Banner -->
+    <div class="child-lock-banner" id="childLockBanner">
+      <span>🔒 Child Lock Active</span>
+      <span>Hold Timer 2.5s to unlock</span>
+    </div>
+
+    <!-- Main Sound Machine Unit -->
+    <div class="machine-card" id="machineCard">
+      <div class="lamp-aura" id="lampAura"></div>
+
+      <!-- Touch Night Light Dome (WN03 Top Lamp) -->
+      <div class="lamp-section lockable">
+        <div class="lamp-dome" id="lampDome" role="button" tabindex="0" aria-label="Touch Night Light. Tap to toggle, hold to dim.">
+          <div class="lamp-dome-glow" id="lampDomeGlow"></div>
+          <div class="lamp-dome-label">
+            <span>☀</span>
+            <span id="lampStatusText">Night Light Off</span>
+          </div>
+          <div class="lamp-dome-sub" id="lampSubText">Tap to toggle • Hold to adjust 9 levels</div>
+        </div>
+
+        <div class="lamp-controls-row">
+          <div class="lamp-steps" id="lampSteps" aria-label="Brightness levels 1 to 9"></div>
+          <button class="lamp-mini-btn" id="lampToneBtn" type="button" title="Change Warmth">
+            <span class="tone-dot"></span>
+            <span id="lampToneLabel">Amber</span>
+          </button>
+          <button class="lamp-mini-btn" id="lampFullBtn" type="button" title="Full-Screen Lamp">
+            <span>⛶ Lamp</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Now Playing Display -->
+      <div class="now-playing">
+        <div class="np-category" id="npCategory">NOISE</div>
+        <h1 class="np-title" id="npTitle">Pink Noise</h1>
+        <div class="np-meta">
+          <span id="npIndex">2 / 20</span>
+          <span>•</span>
+          <span id="npTimerText">Continuous</span>
+        </div>
+      </div>
+
+      <!-- Main Transport Controls -->
+      <div class="transport lockable">
+        <button class="ctrl-btn" id="prevBtn" type="button" aria-label="Previous Sound">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+          </svg>
+        </button>
+
+        <button class="play-btn" id="playBtn" type="button" aria-label="Play or Pause">
+          <svg id="playIcon" width="30" height="30" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+          <svg id="pauseIcon" width="30" height="30" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+            <path d="M6 5h4v14H6zm8 0h4v14h-4z"/>
+          </svg>
+        </button>
+
+        <button class="ctrl-btn" id="nextBtn" type="button" aria-label="Next Sound">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Volume Control (Works on iOS Safari & Chrome via PCM Gain!) -->
+      <div class="volume-box lockable">
+        <button class="vol-btn" id="volDownBtn" type="button" aria-label="Volume Down">−</button>
+        <div class="vol-slider-wrap">
+          <div class="vol-header">
+            <span>Volume</span>
+            <span class="vol-val" id="volVal">65%</span>
+          </div>
+          <input class="vol-range" id="volSlider" type="range" min="5" max="100" step="5" value="65" aria-label="Volume Slider" />
+        </div>
+        <button class="vol-btn" id="volUpBtn" type="button" aria-label="Volume Up">+</button>
+      </div>
+
+      <!-- Bottom Hardware Controls: Power All + Timer / Child Lock -->
+      <div class="hw-row">
+        <button class="hw-btn lockable" id="powerAllBtn" type="button">
+          <div class="hw-btn-top">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <path d="M12 2v8"/>
+              <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
+            </svg>
+            <span>Power</span>
+          </div>
+          <span class="hw-btn-sub">Sound &amp; Light</span>
+        </button>
+
+        <button class="hw-btn" id="timerBtn" type="button">
+          <div class="hw-btn-top">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="13" r="8"/>
+              <path d="M12 9v4l2.5 1.5"/>
+              <path d="M9 2h6"/>
+            </svg>
+            <span id="timerBtnLabel">Timer / Lock</span>
+          </div>
+          <div class="timer-leds">
+            <span class="led-item" id="led1h"><span class="led-dot"></span>1H</span>
+            <span class="led-item" id="led3h"><span class="led-dot"></span>3H</span>
+            <span class="led-item" id="led6h"><span class="led-dot"></span>6H</span>
+          </div>
+          <div class="lock-progress" id="lockProgress"></div>
+        </button>
+      </div>
+    </div>
+
+    <!-- 20 Soothing Sounds Library -->
+    <div class="library-card lockable">
+      <div class="cat-tabs" id="catTabs">
+        <button class="cat-tab active" data-cat="all" type="button">All (20)</button>
+        <button class="cat-tab" data-cat="noise" type="button">Noise (4)</button>
+        <button class="cat-tab" data-cat="fan" type="button">Fan (3)</button>
+        <button class="cat-tab" data-cat="nature" type="button">Nature (10)</button>
+        <button class="cat-tab" data-cat="lullaby" type="button">Lullaby (3)</button>
+      </div>
+      <div class="sound-grid" id="soundGrid"></div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Nursery Night Light Overlay -->
+  <div class="fullscreen-lamp" id="fsLamp">
+    <div class="fs-lamp-bg" id="fsLampBg"></div>
+    <div class="fs-lamp-ui">
+      <div class="fs-hint" id="fsLampLevelText">Warm Amber • Level 5 / 9</div>
+    </div>
+    <div class="fs-lamp-ui">
+      <div class="fs-btn-row">
+        <button class="fs-btn" id="fsDimDown" type="button">− Dim</button>
+        <button class="fs-btn" id="fsToneBtn" type="button">Tone</button>
+        <button class="fs-btn" id="fsDimUp" type="button">+ Bright</button>
+      </div>
+      <button class="fs-btn" id="fsCloseBtn" type="button">Exit Lamp</button>
+    </div>
+  </div>
+
+  <!-- iPhone Tips Modal -->
+  <div class="modal-backdrop" id="infoModal">
+    <div class="modal-sheet">
+      <h2 class="modal-title">iPhone &amp; Lock Screen Ready</h2>
+      <ul class="tip-list">
+        <li><strong>Works with Locked Screen:</strong> Audio plays via native HTML5 PCM streams, so pressing the iPhone side button keeps your white noise running all night in both Safari and Chrome.</li>
+        <li><strong>Lock Screen Controls:</strong> Pause, resume, or skip between all 20 sounds directly from the iPhone Lock Screen or Control Center.</li>
+        <li><strong>Silent Switch Safe:</strong> Plays clearly even when the iPhone hardware mute switch is on.</li>
+        <li><strong>Child Lock (WN03 Style):</strong> Press &amp; hold the <em>Timer / Lock</em> button for 2.5 seconds to lock all buttons against little hands.</li>
+        <li><strong>Low Light &amp; Night Light:</strong> Use <em>Low Light</em> for a 3 AM red-shifted OLED screen, or tap <em>⛶ Lamp</em> for a dimmable warm nursery light.</li>
+        <li><strong>Install as an App:</strong> In Safari, tap <em>Share → Add to Home Screen</em> for a full-screen, offline-ready sound machine.</li>
+      </ul>
+      <button class="modal-close" id="closeModalBtn" type="button">Got It</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. 20 SOOTHING SOUNDS CATALOG (Momcozy WN03 Complete Lineup)
+      // ============================================================
+      const SOUNDS = [
+        // 4 Noise Colors
+        { id: 'white',    name: 'White Noise',          cat: 'noise',   icon: '〰️', dur: 12 },
+        { id: 'pink',     name: 'Pink Noise',           cat: 'noise',   icon: '🌸', dur: 12 },
+        { id: 'brown',    name: 'Brown Noise',          cat: 'noise',   icon: '🤎', dur: 12 },
+        { id: 'green',    name: 'Green Noise',          cat: 'noise',   icon: '🌿', dur: 12 },
+        // 3 Fan Variations
+        { id: 'boxfan',   name: 'Box Fan',              cat: 'fan',     icon: '🌀', dur: 12 },
+        { id: 'oscfan',   name: 'Oscillating Fan',      cat: 'fan',     icon: '💨', dur: 16 },
+        { id: 'deskfan',  name: 'Deep Desk Fan',        cat: 'fan',     icon: '🌬️', dur: 12 },
+        // 10 Nature Sounds (WN03 Exact Nature Set)
+        { id: 'crickets', name: 'Night Crickets',       cat: 'nature',  icon: '🦗', dur: 12 },
+        { id: 'birds',    name: 'Bird Tweets',          cat: 'nature',  icon: '🐦', dur: 14 },
+        { id: 'seagulls', name: 'Seagull Coast',        cat: 'nature',  icon: '🕊️', dur: 16 },
+        { id: 'campfire', name: 'Campfire',             cat: 'nature',  icon: '🔥', dur: 14 },
+        { id: 'stream',   name: 'Running Stream',       cat: 'nature',  icon: '💧', dur: 12 },
+        { id: 'ocean',    name: 'Ocean Waves',          cat: 'nature',  icon: '🌊', dur: 16 },
+        { id: 'ocean2',   name: 'Soothing Waves',       cat: 'nature',  icon: '🌙', dur: 18 },
+        { id: 'ocean3',   name: 'Distant Ocean',        cat: 'nature',  icon: '🌌', dur: 16 },
+        { id: 'rain',     name: 'Rainfall',             cat: 'nature',  icon: '🌧️', dur: 14 },
+        { id: 'heavyrain',name: 'Heavy Rainfall',       cat: 'nature',  icon: '⛈️', dur: 16 },
+        // 3 Baby / Lullaby & Soothing Sounds
+        { id: 'piano',    name: 'Lullaby Piano',        cat: 'lullaby', icon: '🎹', dur: 16 },
+        { id: 'musicbox', name: 'Music Box',            cat: 'lullaby', icon: '🎵', dur: 16 },
+        { id: 'womb',     name: 'Womb & Shusher',       cat: 'lullaby', icon: '🤍', dur: 12 }
+      ];
+
+      const LAMP_TONES = [
+        { name: 'Amber',      r: 255, g: 162, b: 74  }, // 2200K melatonin-friendly
+        { name: 'Warm Peach', r: 255, g: 196, b: 132 }, // 2700K cozy nursery
+        { name: 'Soft Red',   r: 235, g: 88,  b: 58  }  // Ultra-low circadian impact
+      ];
+
+      const SAMPLE_RATE = 24000;
+      const STORAGE_KEY = 'wn03_machine_state_v1';
+
+      // ============================================================
+      // 2. PERSISTENT STATE (Memory Function)
+      // ============================================================
+      const defaultState = {
+        soundIndex: 1,       // Pink Noise default
+        volume: 65,          // 5..100
+        timerHours: 0,       // 0 (continuous), 1, 3, 6
+        lampOn: false,
+        lampLevel: 5,        // 1..9
+        lampTone: 0,         // 0..2
+        ultraDim: false,
+        childLocked: false,
+        activeCat: 'all'
+      };
+
+      let state = { ...defaultState };
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        state = { ...defaultState, ...saved };
+        if (state.soundIndex < 0 || state.soundIndex >= SOUNDS.length) state.soundIndex = 1;
+        state.lampLevel = Math.min(9, Math.max(1, state.lampLevel || 5));
+        state.lampTone = Math.min(LAMP_TONES.length - 1, Math.max(0, state.lampTone || 0));
+        state.volume = Math.min(100, Math.max(5, state.volume || 65));
+      } catch (_) {}
+
+      let isPlaying = false;
+      let timerEndMs = 0;
+      let currentBlobUrl = null;
+      let wakeLockSentinel = null;
+      const pcmCache = new Map(); // id -> Float32Array (max 5 cached)
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {}
+      }
+
+      // ============================================================
+      // 3. DETERMINISTIC FAST PRNG + DSP AUDIO SYNTHESIS ENGINE
+      // ============================================================
+      function createRng(seed) {
+        let s = seed >>> 0;
+        return () => {
+          s = (s + 0x6D2B79F5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function seamlessLoop(raw, targetLen, fadeLen) {
+        const out = new Float32Array(targetLen);
+        for (let i = 0; i < targetLen; i++) {
+          out[i] = raw[i];
+        }
+        // Equal-power crossfade tail (targetLen .. targetLen+fadeLen) onto head (0 .. fadeLen)
+        for (let i = 0; i < fadeLen; i++) {
+          const t = i / fadeLen;
+          const fadeIn = Math.sin(t * Math.PI * 0.5);
+          const fadeOut = Math.cos(t * Math.PI * 0.5);
+          out[i] = out[i] * fadeIn + raw[targetLen + i] * fadeOut;
+        }
+        // Normalize & gentle soft-clip so every track has balanced loudness and zero harsh clipping
+        let rmsSum = 0;
+        for (let i = 0; i < targetLen; i++) rmsSum += out[i] * out[i];
+        const rms = Math.sqrt(rmsSum / targetLen) || 1;
+        const targetRms = 0.22;
+        const scale = Math.min(3.5, targetRms / rms);
+        for (let i = 0; i < targetLen; i++) {
+          out[i] = Math.tanh(out[i] * scale * 1.15) * 0.92;
+        }
+        return out;
+      }
+
+      function synthesizeSound(sound) {
+        if (pcmCache.has(sound.id)) {
+          return pcmCache.get(sound.id);
+        }
+
+        const sr = SAMPLE_RATE;
+        const targetLen = sound.dur * sr;
+        const fadeLen = Math.floor(1.5 * sr);
+        const totalLen = targetLen + fadeLen;
+        const raw = new Float32Array(totalLen);
+        const rand = createRng(sound.id.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 1337));
+        const white = () => rand() * 2 - 1;
+
+        switch (sound.id) {
+          case 'white': {
+            let lp = 0;
+            for (let i = 0; i < totalLen; i++) {
+              lp += 0.58 * (white() - lp); // Warm 7kHz rolloff so it's pleasant on iPhone speaker
+              raw[i] = lp;
+            }
+            break;
+          }
+
+          case 'pink': {
+            let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+            for (let i = 0; i < totalLen; i++) {
+              const w = white();
+              b0 = 0.99886 * b0 + w * 0.0555179;
+              b1 = 0.99332 * b1 + w * 0.0750759;
+              b2 = 0.96900 * b2 + w * 0.1538520;
+              b3 = 0.86650 * b3 + w * 0.3104856;
+              b4 = 0.55000 * b4 + w * 0.5329522;
+              b5 = -0.7616 * b5 - w * 0.0168980;
+              raw[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.14;
+              b6 = w * 0.115926;
+            }
+            break;
+          }
+
+          case 'brown': {
+            let last = 0, hp = 0, prev = 0;
+            for (let i = 0; i < totalLen; i++) {
+              last = (last + 0.045 * white()) / 1.045;
+              // Gentle DC blocker
+              hp = 0.996 * (hp + last - prev);
+              prev = last;
+              raw[i] = hp * 2.8;
+            }
+            break;
+          }
+
+          case 'green': {
+            // Band-pass centered around ~500Hz (soothing nature midrange)
+            let lp1 = 0, lp2 = 0, hp = 0, prev = 0;
+            for (let i = 0; i < totalLen; i++) {
+              const w = white();
+              lp1 += 0.14 * (w - lp1);
+              lp2 += 0.14 * (lp1 - lp2);
+              hp = 0.96 * (hp + lp2 - prev);
+              prev = lp2;
+              raw[i] = hp * 2.2;
+            }
+            break;
+          }
+
+          case 'boxfan': {
+            let lp = 0, lp2 = 0;
+            for (let i = 0; i < totalLen; i++) {
+              const t = i / sr;
+              const w = white();
+              lp += 0.18 * (w - lp);
+              lp2 += 0.06 * (lp - lp2);
+              const motor = Math.sin(2 * Math.PI * 58 * t) * 0.06 + Math.sin(2 * Math.PI * 116 * t) * 0.025;
+              const flutter = 0.92 + 0.08 * Math.sin(2 * Math.PI * 4.5 * t);
+              raw[i] = (lp * 0.45 + lp2 * 1.2) * flutter + motor;
+            }
+            break;
+          }
+
+          case 'oscfan': {
+            let lp = 0, lp2 = 0;
+            const oscCycles = 2; // 2 full sweeps per 16s loop
+            for (let i = 0; i < totalLen; i++) {
+              const t = i / sr;
+              const sweep = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(2 * Math.PI * (oscCycles / sound.dur) * t));
+              const w = white();
+              const cutoff = 0.08 + 0.14 * sweep;
+              lp += cutoff * (w - lp);
+              lp2 += 0.05 * (w - lp2);
+              const hum = Math.sin(2 * Math.PI * 64 * t) * 0.045;
+              raw[i] = (lp * 0.95 + lp2 * 0.7) * (0.72 + 0.28 * sweep) + hum;
+            }
+            break;
+          }
+
+          case 'deskfan': {
+            let lp = 0, lp2 = 0;
+            for (let i = 0; i < totalLen; i++) {
+              const t = i / sr;
+              const w = white();
+              lp += 0.10 * (w - lp);
+              lp2 += 0.035 * (lp - lp2);
+              const hum = Math.sin(2 * Math.PI * 48 * t) * 0.09 + Math.sin(2 * Math.PI * 96 * t) * 0.03;
+              raw[i] = lp2 * 1.9 + lp * 0.35 + hum;
+            }
+            break;
+          }
+
+          case 'crickets': {
+            let nightBed = 0;
+            for (let i = 0; i < totalLen; i++) {
+              const t = i / sr;
+              nightBed += 0.04 * (white() - nightBed);
+              // Rhythmic cricket chirps (carrier ~4.2kHz, pulsed at 26Hz inside 0.35s bursts)
+              const cycle = t % 1.2;
+              const burst = (cycle < 0.36) ? Math.sin((cycle / 0.36) * Math.PI) : 0;
+              const pulse = 0.5 + 0.5 * Math.sin(2 * Math.PI * 28 * t);
+              const chirp1 = burst * pulse * Math.sin(2 * Math.PI * 4150 * t) * 0.16;
+
+              const cycle2 = (t + 0.55) % 1.5;
+              const burst2 = (cycle2 < 0.3) ? Math.sin((cycle2 / 0.3) * Math.PI) : 0;
+              const chirp2 = burst2 * (0.5 + 0.5 * Math.sin(2 * Math.PI * 32 * t)) * Math.sin(2 * Math.PI * 4680 * t) * 0.09;
+
+              raw[i] = nightBed * 0.55 + chirp1 + chirp2;
+            }
+            break;
+          }
+
+          case 'birds': {
+            let breeze = 0;
+            // Pre-generate gentle melodic bird calls
+            const calls = [
+              { start: 0.8,  dur: 0.42, f0: 2600, f1: 3500, amp: 0.16, mod: 14 },
+              { start: 1.5,  dur: 0.25, f0: 3200, f1: 2700, amp: 0.12, mod: 8  },
+              { start: 3.4,  dur: 0.55, f0: 2300, f1: 3100, amp: 0.14, mod: 18 },
+              { start: 5.2,  dur: 0.35, f0: 2900, f1: 3800, amp: 0.15, mod: 12 },
+              { start: 6.0,  dur: 0.28, f0: 3600, f1: 3000, amp: 0.11, mod: 10 },
+              { start: 8.3,  dur: 0.48, f0: 2450, f1: 3350, amp: 0.15, mod: 16 },
+              { start: 10.7, dur: 0.38, f0: 3100, f1: 2600, amp: 0.13, mod: 11 },
+              { start: 12.1, dur: 0.45, f0: 2700, f1: 3550, amp: 0.14, mod: 15 }
+            ];
+            for (let i = 0; i < totalLen; i++) {
+              const t = i / sr;
+              breeze += 0.06 * (white() - breeze);
+              const sway = 0.65 + 0.35 * Math.sin(2 * Math.PI * (t / 7));
+              raw[i] = breeze * 0.65 * sway;
+            }
+            for (const c of calls) {
+              const sIdx = Math.floor(c.start * sr);
+              const len = Math.floor(c.dur * sr);
+              let phase = 0;
+              for (let j = 0; j < len && sIdx + j < totalLen; j++) {
+                const u = j / len;
+                const env = Math.sin(u * Math.PI) * (0.65 + 0.35 * Math.sin(2 * Math.PI * c.mod * (j / sr)));
+                const freq = c.f0 + (c.f1 - c.f0) * Math.sin(u * Math.PI * 0.85);
+                phase += (2 * Math.PI * freq) / sr;
+                raw[sIdx + j] += Math.sin(phase) * env * c.amp;
+              }
+            }
+            break;
+          }
+
+          case 'seagulls': {
+            let surf = 0, foam = 0;
+            const gulls = [
+              { start: 1.6, dur: 0.85, f0: 1950, f1: 1250, amp: 0.14 },
+              { start: 3.1, dur: 0.65, f0: 2200, f1: 1450, amp: 0.10 },
+              { start: 7.4, dur: 0.90, f0: 1850, f1: 1180, amp: 0.13 },
+              { start: 11.8, dur: 0.72, f0: 2100, f1: 1380, amp: 0.11 }
+            ];
+            for (let i = 0; i < totalLen; i++) {
+              const t = i / sr;
+              const wave = 0.4 + 0.6 * Math.pow(0.5 + 0.5 * Math.sin(2 * Math.PI * (2 / sound.dur) * t), 1.6);
+              const w = white();
+              surf += 0.05 * (w - surf);
+              foam += 0.25 * (w - foam);
+              raw[i] = surf * 0.9 + foam * 0.28 * wave;
+            }
+            for (const g of gulls) {
+              const sIdx = Math.floor(g.start * sr);
+              const len = Math.floor(g.dur * sr);
+              let phase = 0;
+              for (let j = 0; j < len && sIdx + j < totalLen; j++) {
+                const u = j / len;
+                const env = Math.sin(u * Math.PI) * Math.pow(1 - u * 0.35, 1.2);
+                const freq = g.f0 + (g.f1 - g.f0) * Math.pow(u, 0.8) + 35 * Math.sin(2 * Math.PI * 14 * (j / sr));
+                phase += (2 * Math.PI * freq) / sr;
+                const tone = Math.sin(phase) * 0.75 + Math.sin(phase * 2) * 0.25;
+                raw[sIdx + j] += tone * env * g.amp;
+              }
+            }
+            break;
+          }
+
+          case 'campfire': {
+            let rumble = 0, hiss = 0, crackleEnv = 0;
+            for (let i = 0; i < totalLen; i++) {
+              const t = i / sr;
+              const w = white();
+              rumble += 0.028 * (w - rumble);
+              hiss += 0.22 * (w - hiss);
+              const flicker = 0.7 + 0.3 * Math.sin(2 * Math.PI * 1.3 * t) * Math.cos(2 * Math.PI * 0.45 * t);
+              // Stochastic wood crackles & pops
+              if (rand() < 0.0022) crackleEnv = 0.35 + rand() * 0.65;
+              crackleEnv *= 0.985;
+              const crackle = (crackleEnv > 0.01) ? (white() * crackleEnv * 0.75) : 0;
+              raw[i] = rumble * 2.1 * flicker + hiss * 0.12 + crackle;
+            }
+            break;
+          }
+
+          case 'stream': {
+            let bed = 0, bp1 = 0, bp2 = 0, v1 = 0, v2 = 0;
+            for (let i = 0; i < totalLen; i++) {
+              const t = i / sr;
+              const w = white();
+              bed += 0.16 * (w - bed);
+              // Two slowly wandering resonant water bands
+              const f1 = 680 + 340 * Math.sin(2 * Math.PI * 0.35 * t) + 120 * Math.sin(2 * Math.PI * 1.1 * t);
+              const f2 = 1350 + 520 * Math.cos(2 * Math.PI * 0.25 * t) + 180 * Math.sin(2 * Math.PI * 1.7 * t);
+              const c1 = (2 * Math.PI * f1) / sr;
+              const c2 = (2 * Math.PI * f2) / sr;
+              v1 += c1 * (w - bp1 - 0.38 * v1);
+              bp1 += c1 * v1;
+              v2 += c2 * (w - bp2 - 0.42 * v2);
+              bp2 += c2 * v2;
+              raw[i] = bed * 0.65 + bp1 * 0.28 + bp2 * 0.16;
+            }
+            break;
+          }
+
+          case 'ocean': {
+            let low = 0, mid = 0;
+            const waves = 2; // 2 waves per 16s = 8s wave period
+            for (let i = 0; i < totalLen; i++) {
+              const t = i / sr;
+              const ph = (2 * Math.PI * waves * t) / sound.dur;
+              const swell = Math.pow(0.5 + 0.5 * Math.sin(ph - Math.PI / 2), 1.8);
+              const w = white();
+              low += 0.045 * (w - low);
+              mid += (0.08 + 0.32 * swell) * (w - mid);
+              raw[i] = low * (0.9 + 0.6 * swell) + mid * (0.18 + 0.65 * swell);
+            }
+            break;
+          }
+
+          case 'ocean2': {
+            // Soothing Ocean Waves: slower, gentler, warmer
+            let low = 0, mid = 0;
+            const waves = 2; // 9s gentle period
+            for (let i = 0; i < totalLen; i++) {
+              const t = i / sr;
+              const ph = (2 * Math.PI * waves * t) / sound.dur;
+              const swell = Math.pow(0.5 + 0.5 * Math.sin(ph), 1.3);
+              const w = white();
+              low += 0.032 * (w - low);
+              mid += (0.06 + 0.16 * swell) * (w - mid);
+              raw[i] = low * (1.1 + 0.45 * swell) + mid * (0.15 + 0.38 * swell);
+            }
+            break;
+          }
+
+          case 'ocean3': {
+            // Distant Ocean Waves: deep muffled coastal rumble
+            let low = 0, low2 = 0;
+            for (let i = 0; i < totalLen; i++) {
+              const t = i / sr;
+              const ph = (2 * Math.PI * 2 * t) / sound.dur;
+              const swell = 0.6 + 0.4 * Math.sin(ph);
+              const w = white();
+              low += 0.04 * (w - low);
+              low2 += 0.03 * (low - low2);
+              raw[i] = low2 * 2.5 * swell + low * 0.25;
+            }
+            break;
+          }
+
+          case 'rain': {
+            let bed = 0, soft = 0, dropEnv = 0;
+            for (let i = 0; i < totalLen; i++) {
+              const w = white();
+              bed += 0.28 * (w - bed);
+              soft += 0.07 * (w - soft);
+              if (rand() < 0.004) dropEnv = 0.25 + rand() * 0.35;
+              dropEnv *= 0.96;
+              raw[i] = bed * 0.52 + soft * 0.85 + white() * dropEnv * 0.35;
+            }
+            break;
+          }
+
+          case 'heavyrain': {
+            let bed = 0, rumble = 0;
+            for (let i = 0; i < totalLen; i++) {
+              const t = i / sr;
+              const w = white();
+              bed += 0.42 * (w - bed);
+              rumble += 0.022 * (w - rumble);
+              // Gentle distant thunder swell around t=7s
+              const thunder = Math.exp(-Math.pow((t - 7.5) / 2.2, 2)) * 1.45;
+              raw[i] = bed * 0.72 + rumble * (1.2 + thunder);
+            }
+            break;
+          }
+
+          case 'piano': {
+            // Warm Rhodes-like lullaby arpeggio (16s = 16 beats @ 60 BPM)
+            const notes = [
+              // Gentle Cmaj7 -> Am7 -> Fmaj7 -> G6 lullaby progression
+              261.63, 329.63, 392.00, 493.88,
+              220.00, 261.63, 329.63, 392.00,
+              174.61, 261.63, 329.63, 349.23,
+              196.00, 246.94, 293.66, 392.00
+            ];
+            const beatDur = sound.dur / notes.length; // 1.0s per note
+            for (let n = 0; n < notes.length; n++) {
+              const startIdx = Math.floor(n * beatDur * sr);
+              const noteLen = Math.floor(2.6 * sr);
+              const f = notes[n];
+              for (let j = 0; j < noteLen && startIdx + j < totalLen; j++) {
+                const lt = j / sr;
+                const env = Math.min(1, lt / 0.035) * Math.exp(-lt * 1.55);
+                const sig =
+                  Math.sin(2 * Math.PI * f * lt) * 0.65 +
+                  Math.sin(2 * Math.PI * f * 2 * lt) * 0.20 * Math.exp(-lt * 2.5) +
+                  Math.sin(2 * Math.PI * f * 0.5 * lt) * 0.18;
+                raw[startIdx + j] += sig * env * 0.34;
+              }
+            }
+            break;
+          }
+
+          case 'musicbox': {
+            // Delicate Brahms-inspired music box lullaby (16s loop)
+            const mel = [
+              { t: 0.0, f: 523.25 }, { t: 0.5, f: 523.25 }, { t: 1.0, f: 659.25 },
+              { t: 2.5, f: 523.25 }, { t: 3.0, f: 523.25 }, { t: 3.5, f: 659.25 },
+              { t: 5.0, f: 523.25 }, { t: 5.5, f: 659.25 }, { t: 6.0, f: 783.99 }, { t: 7.0, f: 698.46 },
+              { t: 8.0, f: 659.25 }, { t: 9.0, f: 587.33 }, { t: 10.0, f: 523.25 },
+              { t: 11.5, f: 440.00 }, { t: 12.5, f: 523.25 }, { t: 13.5, f: 587.33 }, { t: 14.5, f: 523.25 }
+            ];
+            for (const m of mel) {
+              const startIdx = Math.floor(m.t * sr);
+              const noteLen = Math.floor(2.2 * sr);
+              for (let j = 0; j < noteLen && startIdx + j < totalLen; j++) {
+                const lt = j / sr;
+                const env = Math.min(1, lt / 0.006) * Math.exp(-lt * 2.1);
+                // Bell-like metallic music box overtones
+                const sig =
+                  Math.sin(2 * Math.PI * m.f * lt) * 0.7 +
+                  Math.sin(2 * Math.PI * m.f * 2.756 * lt) * 0.16 * Math.exp(-lt * 5.0) +
+                  Math.sin(2 * Math.PI * m.f * 0.5 * lt) * 0.14;
+                raw[startIdx + j] += sig * env * 0.34;
+              }
+            }
+            break;
+          }
+
+          case 'womb': {
+            // Warm muffled womb rumble + soft rhythmic "shhh" + gentle 60 BPM heartbeat
+            let low = 0, shh = 0;
+            for (let i = 0; i < totalLen; i++) {
+              const t = i / sr;
+              const w = white();
+              low += 0.03 * (w - low);
+              shh += 0.22 * (w - shh);
+              // Gentle rhythmic "shhh" every 1.5s
+              const shCycle = t % 1.5;
+              const shEnv = shCycle < 0.72 ? Math.sin((shCycle / 0.72) * Math.PI) : 0;
+              // Soft maternal heartbeat (lub-dub every 1.0s)
+              const hbCycle = t % 1.0;
+              const lub = Math.exp(-Math.pow((hbCycle - 0.12) / 0.045, 2)) * Math.sin(2 * Math.PI * 52 * hbCycle);
+              const dub = Math.exp(-Math.pow((hbCycle - 0.32) / 0.04, 2)) * Math.sin(2 * Math.PI * 62 * hbCycle) * 0.65;
+              raw[i] = low * 1.9 + shh * 0.34 * shEnv + (lub + dub) * 0.45;
+            }
+            break;
+          }
+        }
+
+        const looped = seamlessLoop(raw, targetLen, fadeLen);
+
+        // Maintain small LRU cache (max 5 tracks) to keep iPhone memory light
+        if (pcmCache.size >= 5) {
+          const oldestKey = pcmCache.keys().next().value;
+          pcmCache.delete(oldestKey);
+        }
+        pcmCache.set(sound.id, looped);
+        return looped;
+      }
+
+      // Encode Float32Array -> 16-bit Mono WAV Blob tiled to ~10 minutes (600s)
+      // Why? iOS Safari/Chrome <audio loop> is not gapless and briefly stops/restarts at file end.
+      // Repeating the seamless PCM tile inside one long WAV eliminates the 12-18s iOS loop hiccup
+      // while keeping synthesis & Blob assembly instant (~5ms) and memory low.
+      const TARGET_LOOP_SECONDS = 600; // 10 minutes continuous before <audio loop> repeats
+
+      function encodeWavBlob(samples, gain) {
+        const tileSamples = samples.length;
+        const tileDuration = tileSamples / SAMPLE_RATE;
+        const repeats = Math.max(1, Math.round(TARGET_LOOP_SECONDS / tileDuration));
+        const totalSamples = tileSamples * repeats;
+        const dataBytes = totalSamples * 2;
+
+        // 44-byte RIFF/WAVE header
+        const header = new ArrayBuffer(44);
+        const hView = new DataView(header);
+        const writeStr = (offset, str) => {
+          for (let i = 0; i < str.length; i++) hView.setUint8(offset + i, str.charCodeAt(i));
+        };
+
+        writeStr(0, 'RIFF');
+        hView.setUint32(4, 36 + dataBytes, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        hView.setUint32(16, 16, true);              // Subchunk1Size (PCM)
+        hView.setUint16(20, 1, true);               // AudioFormat (1 = PCM)
+        hView.setUint16(22, 1, true);               // NumChannels (1 = Mono)
+        hView.setUint32(24, SAMPLE_RATE, true);     // SampleRate
+        hView.setUint32(28, SAMPLE_RATE * 2, true); // ByteRate
+        hView.setUint16(32, 2, true);               // BlockAlign
+        hView.setUint16(34, 16, true);              // BitsPerSample
+        writeStr(36, 'data');
+        hView.setUint32(40, dataBytes, true);
+
+        // Encode the single seamless tile once (16-bit little-endian PCM)
+        const tileBuf = new ArrayBuffer(tileSamples * 2);
+        const tView = new DataView(tileBuf);
+        let offset = 0;
+        for (let i = 0; i < tileSamples; i++) {
+          let s = samples[i] * gain;
+          if (s > 1) s = 1;
+          else if (s < -1) s = -1;
+          tView.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          offset += 2;
+        }
+        const tileBytes = new Uint8Array(tileBuf);
+
+        // Assemble 10-minute WAV by referencing the same tile buffer N times
+        const parts = new Array(repeats + 1);
+        parts[0] = header;
+        for (let r = 1; r <= repeats; r++) {
+          parts[r] = tileBytes;
+        }
+        return new Blob(parts, { type: 'audio/wav' });
+      }
+
+      // ============================================================
+      // 4. NATIVE <audio> ENGINE + iOS MEDIA SESSION (LOCK SCREEN)
+      // ============================================================
+      const audioEl = document.getElementById('audioEngine');
+
+      // iOS 17+ AudioSession API: ensure playback continues through silent switch & lock screen
+      try {
+        if (navigator.audioSession) {
+          navigator.audioSession.type = 'playback';
+        }
+      } catch (_) {}
+
+      function perceptualGain(volPercent) {
+        return Math.pow(Math.max(0.03, volPercent / 100), 1.75);
+      }
+
+      function loadCurrentAudio(autoPlay) {
+        const sound = SOUNDS[state.soundIndex];
+        const samples = synthesizeSound(sound);
+        const blob = encodeWavBlob(samples, perceptualGain(state.volume));
+        const newUrl = URL.createObjectURL(blob);
+        const oldUrl = currentBlobUrl;
+
+        currentBlobUrl = newUrl;
+        audioEl.src = newUrl;
+        audioEl.loop = true;
+
+        if (autoPlay) {
+          const p = audioEl.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {
+              isPlaying = false;
+              updatePlayUI();
+            });
+          }
+          isPlaying = true;
+        }
+
+        if (oldUrl) {
+          setTimeout(() => URL.revokeObjectURL(oldUrl), 1000);
+        }
+        updateMediaSession();
+        updatePlayUI();
+      }
+
+      function startPlayback() {
+        if (!currentBlobUrl) {
+          loadCurrentAudio(true, false);
+        } else {
+          const p = audioEl.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {
+              isPlaying = false;
+              updatePlayUI();
+            });
+          }
+          isPlaying = true;
+          updateMediaSession();
+          updatePlayUI();
+        }
+        if (state.timerHours > 0 && !timerEndMs) {
+          armTimer(state.timerHours);
+        }
+      }
+
+      function pausePlayback() {
+        audioEl.pause();
+        isPlaying = false;
+        updateMediaSession();
+        updatePlayUI();
+      }
+
+      function togglePlayback() {
+        if (isPlaying) pausePlayback();
+        else startPlayback();
+      }
+
+      // Generate Lock Screen Artwork dynamically via Canvas (zero external assets!)
+      const artworkCache = new Map();
+      function getArtworkDataUrl(sound) {
+        if (artworkCache.has(sound.id)) return artworkCache.get(sound.id);
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createRadialGradient(256, 210, 30, 256, 256, 300);
+        grad.addColorStop(0, '#3d2814');
+        grad.addColorStop(0.6, '#141117');
+        grad.addColorStop(1, '#050507');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+
+        ctx.beginPath();
+        ctx.arc(256, 230, 118, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(244, 168, 83, 0.14)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(244, 168, 83, 0.45)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.font = '112px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(sound.icon, 256, 236);
+
+        ctx.fillStyle = '#eae6df';
+        ctx.font = 'bold 34px -apple-system, sans-serif';
+        ctx.fillText(sound.name, 256, 412);
+
+        ctx.fillStyle = '#f4a853';
+        ctx.font = '600 20px -apple-system, sans-serif';
+        ctx.fillText('WHITE NOISE MACHINE', 256, 456);
+
+        const url = canvas.toDataURL('image/png');
+        artworkCache.set(sound.id, url);
+        return url;
+      }
+
+      function updateMediaSession() {
+        if (!('mediaSession' in navigator)) return;
+        const sound = SOUNDS[state.soundIndex];
+        try {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: sound.name,
+            artist: 'WN03 Sound Machine',
+            album: sound.cat.charAt(0).toUpperCase() + sound.cat.slice(1) + ' • 20 Soothing Sounds',
+            artwork: [{ src: getArtworkDataUrl(sound), sizes: '512x512', type: 'image/png' }]
+          });
+          navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+        } catch (_) {}
+      }
+
+      if ('mediaSession' in navigator) {
+        try {
+          navigator.mediaSession.setActionHandler('play', () => startPlayback());
+          navigator.mediaSession.setActionHandler('pause', () => pausePlayback());
+          navigator.mediaSession.setActionHandler('previoustrack', () => stepSound(-1));
+          navigator.mediaSession.setActionHandler('nexttrack', () => stepSound(1));
+        } catch (_) {}
+      }
+
+      // Sync UI if iOS Lock Screen / Control Center pauses or resumes audio
+      audioEl.addEventListener('play', () => {
+        isPlaying = true;
+        updatePlayUI();
+        updateMediaSession();
+      });
+
+      audioEl.addEventListener('pause', () => {
+        if (audioEl.ended) return;
+        isPlaying = false;
+        updatePlayUI();
+        updateMediaSession();
+      });
+
+      // Fallback in case iOS WebKit fires 'ended' instead of auto-looping
+      audioEl.addEventListener('ended', () => {
+        if (isPlaying) {
+          audioEl.currentTime = 0;
+          audioEl.play().catch(() => {});
+        }
+      });
+
+      // Reliable Lock-Screen Timer check via audio timeupdate (keeps firing while iOS screen is locked!)
+      audioEl.addEventListener('timeupdate', checkSleepTimer);
+
+      // ============================================================
+      // 5. SLEEP TIMER (1H / 3H / 6H / Continuous)
+      // ============================================================
+      function armTimer(hours) {
+        state.timerHours = hours;
+        timerEndMs = hours > 0 ? Date.now() + hours * 3600 * 1000 : 0;
+        saveState();
+        updateTimerUI();
+      }
+
+      function cycleTimer() {
+        const order = [0, 1, 3, 6];
+        const next = order[(order.indexOf(state.timerHours) + 1) % order.length];
+        armTimer(next);
+        showToast(next === 0 ? 'Timer: Continuous Play' : `Sleep Timer: ${next} Hour${next > 1 ? 's' : ''}`);
+      }
+
+      function checkSleepTimer() {
+        if (timerEndMs > 0 && Date.now() >= timerEndMs) {
+          timerEndMs = 0;
+          state.timerHours = 0;
+          saveState();
+          pausePlayback();
+          if (state.lampOn) {
+            state.lampOn = false;
+            saveState();
+            updateLampUI();
+          }
+          updateTimerUI();
+          showToast('Sleep timer complete');
+        }
+      }
+
+      function formatRemaining(ms) {
+        const totalSec = Math.max(0, Math.ceil(ms / 1000));
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        const pad = n => String(n).padStart(2, '0');
+        return `${pad(h)}:${pad(m)}:${pad(s)}`;
+      }
+
+      setInterval(() => {
+        checkSleepTimer();
+        updateTimerText();
+      }, 1000);
+
+      // ============================================================
+      // 6. NIGHT LIGHT (9 Levels, 3 Warm Tones, Full-Screen & Wake Lock)
+      // ============================================================
+      async function updateWakeLock() {
+        if (!('wakeLock' in navigator)) return;
+        const needAwake = state.lampOn && document.getElementById('fsLamp').classList.contains('open');
+        try {
+          if (needAwake && !wakeLockSentinel) {
+            wakeLockSentinel = await navigator.wakeLock.request('screen');
+            wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+          } else if (!needAwake && wakeLockSentinel) {
+            await wakeLockSentinel.release();
+            wakeLockSentinel = null;
+          }
+        } catch (_) {}
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') updateWakeLock();
+      });
+
+      // ============================================================
+      // 7. DOM REFERENCES & UI RENDERING
+      // ============================================================
+      const statusDot = document.getElementById('statusDot');
+      const ultraDimBtn = document.getElementById('ultraDimBtn');
+      const ultraDimLabel = document.getElementById('ultraDimLabel');
+      const machineCard = document.getElementById('machineCard');
+      const lampDome = document.getElementById('lampDome');
+      const lampDomeGlow = document.getElementById('lampDomeGlow');
+      const lampStatusText = document.getElementById('lampStatusText');
+      const lampSubText = document.getElementById('lampSubText');
+      const lampStepsEl = document.getElementById('lampSteps');
+      const lampToneBtn = document.getElementById('lampToneBtn');
+      const lampToneLabel = document.getElementById('lampToneLabel');
+      const lampFullBtn = document.getElementById('lampFullBtn');
+
+      const npCategory = document.getElementById('npCategory');
+      const npTitle = document.getElementById('npTitle');
+      const npIndex = document.getElementById('npIndex');
+      const npTimerText = document.getElementById('npTimerText');
+
+      const playBtn = document.getElementById('playBtn');
+      const playIcon = document.getElementById('playIcon');
+      const pauseIcon = document.getElementById('pauseIcon');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+
+      const volDownBtn = document.getElementById('volDownBtn');
+      const volUpBtn = document.getElementById('volUpBtn');
+      const volSlider = document.getElementById('volSlider');
+      const volVal = document.getElementById('volVal');
+
+      const powerAllBtn = document.getElementById('powerAllBtn');
+      const timerBtn = document.getElementById('timerBtn');
+      const lockProgress = document.getElementById('lockProgress');
+      const led1h = document.getElementById('led1h');
+      const led3h = document.getElementById('led3h');
+      const led6h = document.getElementById('led6h');
+
+      const catTabs = document.getElementById('catTabs');
+      const soundGrid = document.getElementById('soundGrid');
+
+      const fsLamp = document.getElementById('fsLamp');
+      const fsLampBg = document.getElementById('fsLampBg');
+      const fsLampLevelText = document.getElementById('fsLampLevelText');
+
+      const infoBtn = document.getElementById('infoBtn');
+      const infoModal = document.getElementById('infoModal');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+      const toastEl = document.getElementById('toast');
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2100);
+      }
+
+      function guardChildLock() {
+        if (!state.childLocked) return false;
+        machineCard.classList.remove('flash-locked');
+        void machineCard.offsetWidth;
+        machineCard.classList.add('flash-locked');
+        showToast('🔒 Locked — Hold Timer 2.5s to unlock');
+        return true;
+      }
+
+      function updatePlayUI() {
+        playBtn.classList.toggle('playing', isPlaying);
+        statusDot.classList.toggle('playing', isPlaying);
+        playIcon.style.display = isPlaying ? 'none' : 'block';
+        pauseIcon.style.display = isPlaying ? 'block' : 'none';
+      }
+
+      function updateNowPlayingUI() {
+        const s = SOUNDS[state.soundIndex];
+        npCategory.textContent = s.cat.toUpperCase();
+        npTitle.textContent = s.name;
+        npIndex.textContent = `${state.soundIndex + 1} / ${SOUNDS.length}`;
+        renderSoundGrid();
+      }
+
+      function updateTimerText() {
+        if (state.timerHours > 0 && timerEndMs > 0) {
+          npTimerText.innerHTML = `<span class="timer-readout">⏱ ${formatRemaining(timerEndMs - Date.now())}</span>`;
+        } else if (state.timerHours > 0) {
+          npTimerText.innerHTML = `<span class="timer-readout">⏱ ${state.timerHours}H armed</span>`;
+        } else {
+          npTimerText.textContent = 'Continuous';
+        }
+      }
+
+      function updateTimerUI() {
+        led1h.classList.toggle('on', state.timerHours === 1);
+        led3h.classList.toggle('on', state.timerHours === 3);
+        led6h.classList.toggle('on', state.timerHours === 6);
+        updateTimerText();
+      }
+
+      function updateVolumeUI() {
+        volSlider.value = state.volume;
+        volVal.textContent = `${state.volume}%`;
+      }
+
+      function updateLampUI() {
+        const tone = LAMP_TONES[state.lampTone];
+        document.documentElement.style.setProperty('--lamp-r', tone.r);
+        document.documentElement.style.setProperty('--lamp-g', tone.g);
+        document.documentElement.style.setProperty('--lamp-b', tone.b);
+
+        const brightness = state.lampOn ? (0.14 + (state.lampLevel / 9) * 0.86) : 0;
+        document.documentElement.style.setProperty('--lamp-alpha', state.lampOn ? (0.12 + (state.lampLevel / 9) * 0.36).toFixed(2) : '0');
+
+        lampDomeGlow.style.opacity = brightness.toFixed(2);
+        lampDome.classList.toggle('lit', state.lampOn && state.lampLevel >= 4);
+        lampStatusText.textContent = state.lampOn ? `Night Light • Level ${state.lampLevel}/9` : 'Night Light Off';
+        lampSubText.textContent = state.lampOn ? 'Tap to turn off • Hold to dim' : 'Tap to toggle • Hold to adjust 9 levels';
+        lampToneLabel.textContent = tone.name;
+
+        // 9-step bars
+        const stepEls = lampStepsEl.children;
+        for (let i = 0; i < stepEls.length; i++) {
+          stepEls[i].classList.toggle('filled', state.lampOn && i < state.lampLevel);
+        }
+
+        // Full-screen lamp overlay
+        fsLampBg.style.background = `rgb(${tone.r}, ${tone.g}, ${tone.b})`;
+        fsLampBg.style.opacity = (0.08 + (state.lampLevel / 9) * 0.92).toFixed(2);
+        fsLampLevelText.textContent = `${tone.name} • Level ${state.lampLevel} / 9`;
+      }
+
+      function updateUltraDimUI() {
+        document.body.classList.toggle('ultra-dim', state.ultraDim);
+        ultraDimBtn.classList.toggle('active', state.ultraDim);
+        ultraDimLabel.textContent = state.ultraDim ? 'Red Dim On' : 'Low Light';
+      }
+
+      function updateChildLockUI() {
+        document.body.classList.toggle('child-locked', state.childLocked);
+      }
+
+      function renderSoundGrid() {
+        soundGrid.innerHTML = '';
+        SOUNDS.forEach((s, idx) => {
+          if (state.activeCat !== 'all' && s.cat !== state.activeCat) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sound-item' + (idx === state.soundIndex ? ' active' : '');
+          btn.innerHTML = `
+            <span class="sound-icon">${s.icon}</span>
+            <span class="sound-info">
+              <div class="sound-name">${s.name}</div>
+              <div class="sound-num">#${idx + 1} • ${s.cat}</div>
+            </span>
+          `;
+          btn.addEventListener('click', () => {
+            if (guardChildLock()) return;
+            selectSound(idx, true);
+          });
+          soundGrid.appendChild(btn);
+        });
+      }
+
+      function selectSound(index, autoPlay) {
+        state.soundIndex = (index + SOUNDS.length) % SOUNDS.length;
+        saveState();
+        updateNowPlayingUI();
+        loadCurrentAudio(autoPlay, false);
+      }
+
+      function stepSound(delta) {
+        selectSound(state.soundIndex + delta, true);
+      }
+
+      function setVolume(newVol) {
+        const clamped = Math.min(100, Math.max(5, Math.round(newVol / 5) * 5));
+        if (clamped === state.volume) return;
+        state.volume = clamped;
+        saveState();
+        updateVolumeUI();
+        // Re-encode WAV with new PCM gain while preserving playback position!
+        if (isPlaying || currentBlobUrl) {
+          loadCurrentAudio(isPlaying, true);
+        }
+      }
+
+      // Build 9 dimming step bars
+      for (let lvl = 1; lvl <= 9; lvl++) {
+        const step = document.createElement('div');
+        step.className = 'lamp-step';
+        step.innerHTML = '<div class="lamp-step-bar"></div>';
+        step.addEventListener('click', () => {
+          if (guardChildLock()) return;
+          state.lampOn = true;
+          state.lampLevel = lvl;
+          saveState();
+          updateLampUI();
+        });
+        lampStepsEl.appendChild(step);
+      }
+
+      // ============================================================
+      // 8. INTERACTIONS & HARDWARE GESTURES
+      // ============================================================
+
+      // Play / Pause / Prev / Next
+      playBtn.addEventListener('click', () => {
+        if (guardChildLock()) return;
+        togglePlayback();
+      });
+
+      prevBtn.addEventListener('click', () => {
+        if (guardChildLock()) return;
+        stepSound(-1);
+      });
+
+      nextBtn.addEventListener('click', () => {
+        if (guardChildLock()) return;
+        stepSound(1);
+      });
+
+      // Volume buttons (tap or hold) & slider
+      let volHoldInterval = null;
+      function bindVolHold(btn, delta) {
+        const start = (e) => {
+          e.preventDefault();
+          if (guardChildLock()) return;
+          setVolume(state.volume + delta);
+          volHoldInterval = setInterval(() => setVolume(state.volume + delta), 180);
+        };
+        const stop = () => {
+          if (volHoldInterval) {
+            clearInterval(volHoldInterval);
+            volHoldInterval = null;
+          }
+        };
+        btn.addEventListener('pointerdown', start);
+        btn.addEventListener('pointerup', stop);
+        btn.addEventListener('pointerleave', stop);
+        btn.addEventListener('pointercancel', stop);
+      }
+      bindVolHold(volDownBtn, -5);
+      bindVolHold(volUpBtn, 5);
+
+      volSlider.addEventListener('input', (e) => {
+        if (guardChildLock()) {
+          volSlider.value = state.volume;
+          return;
+        }
+        volVal.textContent = `${e.target.value}%`;
+      });
+
+      volSlider.addEventListener('change', (e) => {
+        if (guardChildLock()) {
+          volSlider.value = state.volume;
+          return;
+        }
+        setVolume(Number(e.target.value));
+      });
+
+      // Touch Night Light Dome: Tap = Toggle ON/OFF, Hold = Smoothly Dim 1..9 (WN03 style!)
+      let lampHoldTimer = null;
+      let lampDimInterval = null;
+      let lampDimmedDuringHold = false;
+      let lampDimDir = 1;
+
+      lampDome.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (guardChildLock()) return;
+        lampDimmedDuringHold = false;
+        lampHoldTimer = setTimeout(() => {
+          lampDimmedDuringHold = true;
+          if (!state.lampOn) state.lampOn = true;
+          lampDimInterval = setInterval(() => {
+            state.lampLevel += lampDimDir;
+            if (state.lampLevel >= 9) { state.lampLevel = 9; lampDimDir = -1; }
+            else if (state.lampLevel <= 1) { state.lampLevel = 1; lampDimDir = 1; }
+            saveState();
+            updateLampUI();
+          }, 220);
+        }, 380);
+      });
+
+      function endLampHold(triggerTap) {
+        if (lampHoldTimer) { clearTimeout(lampHoldTimer); lampHoldTimer = null; }
+        if (lampDimInterval) { clearInterval(lampDimInterval); lampDimInterval = null; }
+        if (triggerTap && !lampDimmedDuringHold && !state.childLocked) {
+          state.lampOn = !state.lampOn;
+          saveState();
+          updateLampUI();
+        }
+      }
+
+      lampDome.addEventListener('pointerup', () => endLampHold(true));
+      lampDome.addEventListener('pointerleave', () => endLampHold(false));
+      lampDome.addEventListener('pointercancel', () => endLampHold(false));
+
+      // Lamp Tone & Full-Screen Lamp
+      lampToneBtn.addEventListener('click', () => {
+        if (guardChildLock()) return;
+        state.lampTone = (state.lampTone + 1) % LAMP_TONES.length;
+        state.lampOn = true;
+        saveState();
+        updateLampUI();
+      });
+
+      lampFullBtn.addEventListener('click', () => {
+        if (guardChildLock()) return;
+        state.lampOn = true;
+        saveState();
+        updateLampUI();
+        fsLamp.classList.add('open');
+        updateWakeLock();
+      });
+
+      document.getElementById('fsDimDown').addEventListener('click', () => {
+        state.lampLevel = Math.max(1, state.lampLevel - 1);
+        saveState();
+        updateLampUI();
+      });
+
+      document.getElementById('fsDimUp').addEventListener('click', () => {
+        state.lampLevel = Math.min(9, state.lampLevel + 1);
+        saveState();
+        updateLampUI();
+      });
+
+      document.getElementById('fsToneBtn').addEventListener('click', () => {
+        state.lampTone = (state.lampTone + 1) % LAMP_TONES.length;
+        saveState();
+        updateLampUI();
+      });
+
+      document.getElementById('fsCloseBtn').addEventListener('click', () => {
+        fsLamp.classList.remove('open');
+        updateWakeLock();
+      });
+
+      // Power All Button (WN03 short-press: toggle sound & night light together)
+      powerAllBtn.addEventListener('click', () => {
+        if (guardChildLock()) return;
+        if (isPlaying || state.lampOn) {
+          pausePlayback();
+          state.lampOn = false;
+          saveState();
+          updateLampUI();
+          showToast('Sound & Light Off');
+        } else {
+          state.lampOn = true;
+          saveState();
+          updateLampUI();
+          startPlayback();
+          showToast('Sound & Light On');
+        }
+      });
+
+      // Timer Button: Tap = Cycle 1H/3H/6H/Off; Hold 2.5s = Toggle Child Lock (WN03 Exact Behavior!)
+      const LOCK_HOLD_MS = 2500;
+      let lockStartMs = 0;
+      let lockRaf = null;
+      let lockToggledDuringHold = false;
+
+      function cancelLockHold(isRelease) {
+        if (lockRaf) { cancelAnimationFrame(lockRaf); lockRaf = null; }
+        lockProgress.style.width = '0%';
+        if (isRelease && lockStartMs > 0 && !lockToggledDuringHold) {
+          if (!guardChildLock()) {
+            cycleTimer();
+          }
+        }
+        lockStartMs = 0;
+      }
+
+      timerBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        lockStartMs = performance.now();
+        lockToggledDuringHold = false;
+
+        const tick = (now) => {
+          const elapsed = now - lockStartMs;
+          const pct = Math.min(100, (elapsed / LOCK_HOLD_MS) * 100);
+          lockProgress.style.width = pct + '%';
+          if (elapsed >= LOCK_HOLD_MS) {
+            lockToggledDuringHold = true;
+            state.childLocked = !state.childLocked;
+            saveState();
+            updateChildLockUI();
+            showToast(state.childLocked ? '🔒 Child Lock Enabled' : '🔓 Child Lock Unlocked');
+            cancelLockHold(false);
+            return;
+          }
+          lockRaf = requestAnimationFrame(tick);
+        };
+        lockRaf = requestAnimationFrame(tick);
+      });
+
+      timerBtn.addEventListener('pointerup', () => cancelLockHold(true));
+      timerBtn.addEventListener('pointerleave', () => cancelLockHold(false));
+      timerBtn.addEventListener('pointercancel', () => cancelLockHold(false));
+
+      // Ultra-Low Light Mode Toggle
+      ultraDimBtn.addEventListener('click', () => {
+        state.ultraDim = !state.ultraDim;
+        saveState();
+        updateUltraDimUI();
+        showToast(state.ultraDim ? 'Ultra-Low Light Red Mode On' : 'Standard Dark Mode');
+      });
+
+      // Category Tabs
+      catTabs.addEventListener('click', (e) => {
+        const tab = e.target.closest('.cat-tab');
+        if (!tab) return;
+        state.activeCat = tab.dataset.cat;
+        saveState();
+        catTabs.querySelectorAll('.cat-tab').forEach(t => t.classList.toggle('active', t === tab));
+        renderSoundGrid();
+      });
+
+      // Info Modal
+      infoBtn.addEventListener('click', () => infoModal.classList.add('open'));
+      closeModalBtn.addEventListener('click', () => infoModal.classList.remove('open'));
+      infoModal.addEventListener('click', (e) => {
+        if (e.target === infoModal) infoModal.classList.remove('open');
+      });
+
+      // ============================================================
+      // 9. INITIALIZE UI FROM MEMORY
+      // ============================================================
+      catTabs.querySelectorAll('.cat-tab').forEach(t => {
+        t.classList.toggle('active', t.dataset.cat === state.activeCat);
+      });
+      updateUltraDimUI();
+      updateChildLockUI();
+      updateVolumeUI();
+      updateLampUI();
+      updateTimerUI();
+      updateNowPlayingUI();
+      updatePlayUI();
+
+      // Register offline Service Worker (active on HTTPS / GitHub Pages)
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
